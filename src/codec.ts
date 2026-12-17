@@ -117,3 +117,81 @@ export function decodeJwt(input: string): JwtParts {
   };
   return { header: decode(parts[0]), payload: decode(parts[1]), signature: parts[2] };
 }
+
+const base32Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function base32Encode(input: string): string {
+  let result = '';
+  let buffer = 0;
+  let bits = 0;
+  for (const byte of new TextEncoder().encode(input)) {
+    buffer = (buffer << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      result += base32Alphabet[(buffer >>> bits) & 31];
+    }
+  }
+  if (bits) result += base32Alphabet[(buffer << (5 - bits)) & 31];
+  return result.padEnd(Math.ceil(result.length / 8) * 8, '=');
+}
+
+function decodeUtf8(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error('解码结果不是有效的 UTF-8 文本');
+  }
+}
+
+export function base32Decode(input: string): string {
+  const value = input.replace(/\s/g, '');
+  if (!/^[a-z2-7]*={0,6}$/i.test(value) || (value.includes('=') && value.length % 8)) {
+    throw new Error('Base32 字符或填充不正确');
+  }
+  const data = value.replace(/=+$/, '').toUpperCase();
+  const bytes = new Uint8Array(Math.floor(data.length * 5 / 8));
+  let buffer = 0;
+  let bits = 0;
+  let index = 0;
+  for (const char of data) {
+    buffer = (buffer << 5) | base32Alphabet.indexOf(char);
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes[index++] = buffer >>> bits;
+    }
+  }
+  // A partial final symbol can have at most four unused bits, all zero.
+  if (bits >= 5 || (buffer & ((1 << bits) - 1))) throw new Error('Base32 长度或末尾填充位不正确');
+  return decodeUtf8(bytes);
+}
+
+export function binaryEncode(input: string): string {
+  return Array.from(new TextEncoder().encode(input), byte => byte.toString(2).padStart(8, '0')).join(' ');
+}
+
+export function binaryDecode(input: string): string {
+  const data = input.replace(/\s/g, '');
+  if (data.length % 8 || /[^01]/.test(data)) throw new Error('请输入完整的 8 位二进制字节，仅限 0 和 1');
+  const bytes = new Uint8Array(data.length / 8);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(data.slice(i * 8, i * 8 + 8), 2);
+  }
+  return decodeUtf8(bytes);
+}
+
+export { escapeUTF8 as htmlEncode, decodeHTMLStrict as htmlDecode } from 'entities';
+
+export const jsonEncode = (input: string) => JSON.stringify(input);
+
+export function jsonDecode(input: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(input);
+  } catch {
+    throw new Error('JSON 字符串格式错误，请检查双引号和转义字符');
+  }
+  if (typeof parsed !== 'string') throw new Error('请输入带双引号的 JSON 字符串');
+  return parsed;
+}
