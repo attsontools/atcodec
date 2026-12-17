@@ -11,12 +11,18 @@ importers:
       '@attson/plugin-sdk':
         specifier: github:attsontools/attool-plugin-sdk#v0.1.0-alpha.0
         version: https://codeload.github.com/attsontools/attool-plugin-sdk/tar.gz/7965974ff49c285e49a18456d5c555a52ba0b8ba
+      '@noble/ciphers':
+        specifier: 2.5.0
+        version: 2.5.0
       '@tauri-apps/api':
         specifier: 2.12.3
         version: 2.12.3
       '@tauri-apps/plugin-dialog':
         specifier: 2.7.0
         version: 2.7.0
+      entities:
+        specifier: 7.0.1
+        version: 7.0.1
       vue:
         specifier: 3.5.33
         version: 3.5.33(typescript@6.0.3)
@@ -235,6 +241,10 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
+
+  '@noble/ciphers@2.5.0':
+    resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
 
   '@oxc-project/types@0.127.0':
     resolution: {integrity: sha512-aIYXQBo4lCbO4z0R3FHeucQHpF46l2LbMdxRvqvuRuW2OxdnSkcng5B8+K12spgLDj93rtN3+J2Vac/TIO+ciQ==}
@@ -783,6 +793,8 @@ snapshots:
       '@emnapi/runtime': 1.10.0
       '@tybys/wasm-util': 0.10.4
     optional: true
+
+  '@noble/ciphers@2.5.0': {}
 
   '@oxc-project/types@0.127.0': {}
 

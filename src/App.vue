@@ -2,11 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import {
+  base32Decode,
+  base32Encode,
   base64Decode,
   base64Encode,
+  binaryDecode,
+  binaryEncode,
   decodeJwt,
   hexDecode,
   hexEncode,
+  htmlDecode,
+  htmlEncode,
+  jsonDecode,
+  jsonEncode,
   md5,
   sha1,
   sha256,
@@ -16,37 +24,55 @@ import {
   urlDecode,
   urlEncode
 } from './codec';
+import { algorithms, decryptText, encryptText, type Algorithm } from './crypto';
 import type { CodecHost, ThemeName } from './host/types';
 
 const props = defineProps<{ host: CodecHost }>();
 
-type Tab = 'base64' | 'url' | 'unicode' | 'hex' | 'hash' | 'jwt';
-const tabs: Array<{ id: Tab; label: string; detail: string }> = [
-  { id: 'base64', label: 'Base64', detail: 'UTF-8 与 URL Safe' },
-  { id: 'url', label: 'URL', detail: 'URI 与 Component' },
-  { id: 'unicode', label: 'Unicode', detail: '转义与还原' },
-  { id: 'hex', label: 'Hex', detail: '字节十六进制' },
+const urlSafe = ref(false);
+const componentMode = ref(true);
+const separator = ref('');
+const algorithm = ref<Algorithm>('AES-256-GCM');
+const password = ref('');
+const busy = ref(false);
+let revision = 0;
+
+const tabs = [
+  { id: 'base64', label: 'Base64', detail: 'UTF-8 与 URL Safe',
+    encode: (text: string) => base64Encode(text, urlSafe.value),
+    decode: (text: string) => base64Decode(text, urlSafe.value) },
+  { id: 'base32', label: 'Base32', detail: 'UTF-8 · RFC 4648', encode: base32Encode, decode: base32Decode },
+  { id: 'url', label: 'URL', detail: 'URI 与 Component',
+    encode: (text: string) => urlEncode(text, componentMode.value),
+    decode: (text: string) => urlDecode(text, componentMode.value) },
+  { id: 'unicode', label: 'Unicode', detail: '转义与还原', encode: unicodeEscape, decode: unicodeUnescape },
+  { id: 'hex', label: 'Hex', detail: '字节十六进制',
+    encode: (text: string) => hexEncode(text, separator.value), decode: hexDecode },
+  { id: 'binary', label: '二进制', detail: 'UTF-8 · 每字节 8 位', encode: binaryEncode, decode: binaryDecode },
+  { id: 'html', label: 'HTML 实体', detail: '特殊字符转义', encode: htmlEncode, decode: htmlDecode },
+  { id: 'json', label: 'JSON 字符串', detail: '带双引号的字符串', encode: jsonEncode, decode: jsonDecode },
+  { id: 'crypto', label: '加解密', detail: 'AES / ChaCha20 / XSalsa20',
+    encode: (text: string) => encryptText(text, password.value, algorithm.value),
+    decode: (text: string) => decryptText(text, password.value) },
   { id: 'hash', label: 'Hash', detail: 'MD5 / SHA' },
   { id: 'jwt', label: 'JWT', detail: 'Header / Payload' }
-];
+] as const;
 
-const active = ref<Tab>('base64');
+const active = ref<typeof tabs[number]['id']>('base64');
+const isCrypto = computed(() => active.value === 'crypto');
 const theme = ref<ThemeName>('dark');
 const connecting = ref(true);
 const connectionError = ref('');
 const input = ref('');
 const output = ref('');
 const error = ref('');
-const urlSafe = ref(false);
-const componentMode = ref(true);
-const separator = ref('');
 const hashes = ref<Array<{ name: string; value: string }>>([]);
 const jwt = ref<{ header: string; payload: string; signature: string } | null>(null);
 const actionState = ref('');
 let hashRevision = 0;
 
 const current = computed(() => tabs.find((tab) => tab.id === active.value)!);
-const canReverse = computed(() => ['base64', 'url', 'unicode', 'hex'].includes(active.value));
+const canReverse = computed(() => 'encode' in current.value);
 
 onMounted(async () => {
   try {
@@ -65,6 +91,10 @@ onMounted(async () => {
 onBeforeUnmount(() => props.host.dispose());
 
 watch(active, () => {
+  revision++;
+  busy.value = false;
+  password.value = '';
+  actionState.value = '';
   input.value = '';
   output.value = '';
   error.value = '';
@@ -86,27 +116,21 @@ async function toggleTheme() {
   applyTheme();
 }
 
-function convertForward() {
+async function convert(reverse: boolean) {
+  const tool = current.value;
+  if (busy.value || !('encode' in tool)) return;
+  const request = ++revision;
+  busy.value = true;
   error.value = '';
   try {
-    if (active.value === 'base64') output.value = base64Encode(input.value, urlSafe.value);
-    else if (active.value === 'url') output.value = urlEncode(input.value, componentMode.value);
-    else if (active.value === 'unicode') output.value = unicodeEscape(input.value);
-    else if (active.value === 'hex') output.value = hexEncode(input.value, separator.value);
+    const value = await (reverse ? tool.decode(output.value) : tool.encode(input.value));
+    if (request !== revision) return;
+    if (reverse) input.value = value;
+    else output.value = value;
   } catch (reason) {
-    error.value = String(reason);
-  }
-}
-
-function convertReverse() {
-  error.value = '';
-  try {
-    if (active.value === 'base64') input.value = base64Decode(output.value, urlSafe.value);
-    else if (active.value === 'url') input.value = urlDecode(output.value, componentMode.value);
-    else if (active.value === 'unicode') input.value = unicodeUnescape(output.value);
-    else if (active.value === 'hex') input.value = hexDecode(output.value);
-  } catch (reason) {
-    error.value = String(reason);
+    if (request === revision) error.value = reason instanceof Error ? reason.message : String(reason);
+  } finally {
+    if (request === revision) busy.value = false;
   }
 }
 
@@ -167,7 +191,7 @@ async function exportValue(value: string, name: string) {
     <header v-if="host.mode === 'standalone'" class="topbar">
       <div class="brand">
         <span class="brand-mark">编</span>
-        <div><strong>编码转换</strong><span>编码与摘要工作台</span></div>
+        <div><strong>编码转换</strong><span>编解码、加密与摘要</span></div>
       </div>
       <div class="top-actions">
         <span class="host-badge">独立应用</span>
@@ -195,7 +219,7 @@ async function exportValue(value: string, name: string) {
           <span v-if="actionState" class="action-state">{{ actionState }}</span>
         </header>
 
-        <div v-if="active === 'base64' || active === 'url' || active === 'unicode' || active === 'hex'" class="options">
+        <div v-if="active === 'base64' || active === 'url' || active === 'hex'" class="options">
           <label v-if="active === 'base64'"><input v-model="urlSafe" type="checkbox" /> URL Safe</label>
           <label v-if="active === 'url'"><input v-model="componentMode" type="checkbox" /> Component 模式</label>
           <label v-if="active === 'hex'">分隔符
@@ -203,11 +227,46 @@ async function exportValue(value: string, name: string) {
           </label>
         </div>
 
+        <div v-if="isCrypto" class="options password-options">
+          <label>加密算法
+            <select v-model="algorithm" :disabled="busy" @change="error = ''">
+              <option v-for="name in algorithms" :key="name" :value="name">{{ name }}</option>
+            </select>
+          </label>
+          <label>口令
+            <input v-model="password" type="password" autocomplete="off" :disabled="busy"
+              placeholder="请输入加解密口令" @input="error = ''" />
+          </label>
+          <span>本地处理 · 解密自动识别算法 · 切换工具清空口令</span>
+        </div>
+
         <template v-if="canReverse">
-          <div class="converter">
-            <article class="panel"><header><strong>原文</strong></header><textarea v-model="input" spellcheck="false" placeholder="输入要处理的文本" /></article>
-            <div class="convert-actions"><button class="primary" type="button" @click="convertForward">转换</button><button type="button" @click="convertReverse">还原</button></div>
-            <article class="panel"><header><strong>结果</strong><span><button type="button" @click="copy(output)">复制</button><button type="button" @click="exportValue(output, `${active}.txt`)">导出</button></span></header><textarea v-model="output" spellcheck="false" placeholder="转换结果" /></article>
+          <div class="converter" :aria-busy="busy">
+            <article class="panel">
+              <header>
+                <strong>原文</strong>
+                <button v-if="isCrypto" type="button" :disabled="busy || !input" @click="copy(input)">复制原文</button>
+              </header>
+              <textarea v-model="input" aria-label="原文" :readonly="busy" spellcheck="false"
+                placeholder="输入要处理的文本" @input="error = ''" />
+            </article>
+            <div class="convert-actions">
+              <button class="primary" type="button" :disabled="busy" @click="convert(false)">{{ isCrypto ? '加密' : '转换' }}</button>
+              <button type="button" :disabled="busy" @click="convert(true)">{{ isCrypto ? '解密' : '还原' }}</button>
+              <span v-if="busy" role="status">处理中…</span>
+            </div>
+            <article class="panel">
+              <header>
+                <strong>{{ isCrypto ? '密文' : '结果' }}</strong>
+                <span>
+                  <button type="button" :disabled="busy || !output" @click="copy(output)">复制</button>
+                  <button type="button" :disabled="busy || !output" @click="exportValue(output, `${active}.txt`)">导出</button>
+                </span>
+              </header>
+              <textarea v-model="output" :aria-label="isCrypto ? '密文' : '结果'" :readonly="busy" spellcheck="false"
+                :placeholder="isCrypto ? '加密结果，或粘贴完整的 atcodec 密文进行解密' : '转换结果，或粘贴待还原的文本'"
+                @input="error = ''" />
+            </article>
           </div>
         </template>
 
@@ -225,7 +284,7 @@ async function exportValue(value: string, name: string) {
           </div>
         </template>
 
-        <p v-if="error" class="error-message">{{ error }}</p>
+        <p v-if="error" class="error-message" role="alert">{{ error }}</p>
       </section>
     </div>
   </main>

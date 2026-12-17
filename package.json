@@ -16,8 +16,10 @@
   },
   "dependencies": {
     "@attson/plugin-sdk": "github:attsontools/attool-plugin-sdk#v0.1.0-alpha.0",
+    "@noble/ciphers": "2.5.0",
     "@tauri-apps/api": "2.12.3",
     "@tauri-apps/plugin-dialog": "2.7.0",
+    "entities": "7.0.1",
     "vue": "3.5.33"
   },
   "devDependencies": {
