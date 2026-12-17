@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NConfigProvider, NSelect, selectDark } from 'naive-ui';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import {
@@ -31,6 +32,13 @@ const props = defineProps<{ host: CodecHost }>();
 
 const urlSafe = ref(false);
 const componentMode = ref(true);
+const separatorOptions = [
+  { label: '无', value: '' },
+  { label: '空格', value: ' ' },
+  { label: '冒号', value: ':' },
+  { label: '短横线', value: '-' }
+];
+const algorithmOptions = algorithms.map(value => ({ label: value, value }));
 const separator = ref('');
 const algorithm = ref<Algorithm>('AES-256-GCM');
 const password = ref('');
@@ -61,6 +69,19 @@ const tabs = [
 const active = ref<typeof tabs[number]['id']>('base64');
 const isCrypto = computed(() => active.value === 'crypto');
 const theme = ref<ThemeName>('dark');
+const selectTheme = computed(() => ({
+  common: {
+    primaryColor: theme.value === 'dark' ? '#34d399' : '#047857',
+    primaryColorHover: 'var(--accent)',
+    borderRadius: 'var(--radius)',
+    borderColor: 'var(--line)',
+    inputColor: 'var(--surface)',
+    popoverColor: 'var(--surface)',
+    textColor2: 'var(--text)',
+    hoverColor: 'var(--accent-soft)',
+    fontSizeMedium: '13px'
+  }
+}));
 const connecting = ref(true);
 const connectionError = ref('');
 const input = ref('');
@@ -219,26 +240,30 @@ async function exportValue(value: string, name: string) {
           <span v-if="actionState" class="action-state">{{ actionState }}</span>
         </header>
 
-        <div v-if="active === 'base64' || active === 'url' || active === 'hex'" class="options">
+        <div v-if="active === 'base64' || active === 'url'" class="options">
           <label v-if="active === 'base64'"><input v-model="urlSafe" type="checkbox" /> URL Safe</label>
-          <label v-if="active === 'url'"><input v-model="componentMode" type="checkbox" /> Component 模式</label>
-          <label v-if="active === 'hex'">分隔符
-            <select v-model="separator"><option value="">无</option><option value=" ">空格</option><option value=":">冒号</option><option value="-">短横线</option></select>
-          </label>
+          <label v-else><input v-model="componentMode" type="checkbox" /> Component 模式</label>
         </div>
 
-        <div v-if="isCrypto" class="options password-options">
-          <label>加密算法
-            <select v-model="algorithm" :disabled="busy" @change="error = ''">
-              <option v-for="name in algorithms" :key="name" :value="name">{{ name }}</option>
-            </select>
-          </label>
-          <label>口令
-            <input v-model="password" type="password" autocomplete="off" :disabled="busy"
-              placeholder="请输入加解密口令" @input="error = ''" />
-          </label>
-          <span>本地处理 · 解密自动识别算法 · 切换工具清空口令</span>
-        </div>
+        <NConfigProvider v-if="active === 'hex' || isCrypto" abstract preflight-style-disabled
+          :theme="theme === 'dark' ? { Select: selectDark } : null" :theme-overrides="selectTheme">
+          <div v-if="active === 'hex'" class="options">
+            <label>分隔符
+              <NSelect v-model:value="separator" class="separator-select" aria-label="分隔符" :options="separatorOptions" />
+            </label>
+          </div>
+          <div v-else class="options password-options">
+            <label>加密算法
+              <NSelect v-model:value="algorithm" class="algorithm-select" aria-label="加密算法"
+                :options="algorithmOptions" :disabled="busy" @update:value="error = ''" />
+            </label>
+            <label>口令
+              <input v-model="password" type="password" autocomplete="off" :disabled="busy"
+                placeholder="请输入加解密口令" @input="error = ''" />
+            </label>
+            <span class="password-hint">本地处理 · 解密自动识别算法 · 切换工具清空口令</span>
+          </div>
+        </NConfigProvider>
 
         <template v-if="canReverse">
           <div class="converter" :aria-busy="busy">

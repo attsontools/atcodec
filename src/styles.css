@@ -30,7 +30,7 @@
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; min-height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 13px/1.5 var(--font); }
-button, textarea, select, input { color: inherit; font: inherit; }
+button, textarea, input { color: inherit; font: inherit; }
 button { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); cursor: pointer; }
 button:hover { border-color: var(--accent); }
 .app { min-height: 100vh; background: var(--bg); }
@@ -54,7 +54,8 @@ button:hover { border-color: var(--accent); }
 .section-head p { margin: 2px 0 0; }
 .options { min-height: 34px; display: flex; align-items: center; gap: 16px; margin-bottom: 10px; color: var(--muted); }
 .options label { display: flex; align-items: center; gap: 6px; }
-.options select { padding: 3px 24px 3px 7px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.options .separator-select { width: 110px; }
+.options .algorithm-select { width: 208px; }
 .converter { display: grid; grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr); gap: 10px; }
 .panel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .panel header { min-height: 39px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
@@ -85,10 +86,9 @@ textarea { width: 100%; min-height: 330px; display: block; resize: vertical; pad
 
 button:disabled { opacity: .55; cursor: default; }
 .password-options { flex-wrap: wrap; gap: 8px 14px; }
-.password-options select { padding: 6px 8px; color: var(--text); }
 .password-options input { width: 200px; padding: 6px 9px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .password-options input:focus, .panel textarea:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
-.password-options span, .convert-actions span { font-size: 12px; color: var(--muted); text-align: center; }
+.password-hint, .convert-actions span { font-size: 12px; color: var(--muted); text-align: center; }
 @media (max-width: 760px) {
   .tabs button { padding: 6px; }
   .converter textarea { min-height: 150px; }
